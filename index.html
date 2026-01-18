@@ -1,0 +1,224 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Disaster Alert & Rescue System</title>
+  <style>
+    body { font-family: Arial, sans-serif; background:#f2f5f9; padding:20px; }
+    header { display:flex; align-items:center; justify-content:space-between; gap:12px; margin-bottom:14px; }
+    h1 { background:#004aad; color:white; padding:10px 12px; border-radius:6px; margin:0; flex:1; text-align:center; }
+    .controls { width:420px; background:#fff; padding:12px; border-radius:8px; box-shadow:0 1px 6px rgba(0,0,0,0.08); }
+    .controls label { display:block; font-size:0.9rem; margin-top:8px; color:#333; }
+    .controls input[type="text"], .controls select { width:100%; padding:8px; margin-top:6px; border-radius:6px; border:1px solid #ccd6e6; }
+    .controls button { margin-top:10px; padding:8px 12px; border:none; background:#0c6bd9; color:#fff; border-radius:6px; cursor:pointer; }
+    .section { background: white; padding: 15px; border-radius: 8px; box-shadow: 0px 0px 8px rgba(0,0,0,0.07); margin-bottom: 18px; }
+    table { width: 100%; border-collapse: collapse; margin-top: 8px; }
+    th { background: #007bff; color: white; padding: 10px; text-align:left; }
+    td { padding: 10px; border-bottom: 1px solid #e9eef5; }
+    .badge { padding:4px 8px; border-radius: 12px; color:#fff; font-weight:600; display:inline-block; }
+    .assigned { background:#f39c12; } .inprogress { background:#3498db; } .completed { background:#27ae60; }
+    .top-row { display:flex; gap:12px; align-items:flex-start; margin-bottom:14px; flex-wrap:wrap; }
+  </style>
+</head>
+<body>
+
+  <header>
+    <h1>Disaster Alert & Rescue System</h1>
+
+    <!-- New Alert form (placed as a separate control box) -->
+    <div class="controls" id="add-alert-control">
+      <div style="font-weight:700; color:#004aad;">➕ Add New Alert</div>
+
+      <label for="disasterType">Disaster Type</label>
+      <select id="disasterType">
+        <option>Flood</option>
+        <option>Cyclone</option>
+        <option>Earthquake</option>
+        <option>Tsunami</option>
+        <option>Landslide</option>
+        <option>Fire</option>
+        <option>Drought</option>
+        <option>Pandemic</option>
+        <option>Tornado</option>
+        <option>Chemical Disaster</option>
+      </select>
+
+      <label for="locationInput">Location</label>
+      <input id="locationInput" type="text" placeholder="City / Area e.g., Chennai" />
+
+      <label for="messageInput">Message</label>
+      <input id="messageInput" type="text" placeholder="Short alert message" />
+
+      <button id="addAlertBtn">Add Alert</button>
+    </div>
+  </header>
+
+  <!-- Module 1: Alerts -->
+  <div class="section" id="alerts-section">
+    <h2>📢 Disaster Alerts</h2>
+    <table id="alertsTable">
+      <thead>
+        <tr><th>ID</th><th>Type</th><th>Location</th><th>Message</th><th>Time</th></tr>
+      </thead>
+      <tbody></tbody>
+    </table>
+  </div>
+
+  <!-- Module 2: Locations -->
+  <div class="section" id="locations-section">
+    <h2>📍 User Locations</h2>
+    <table id="locationsTable">
+      <thead>
+        <tr><th>User ID</th><th>Name</th><th>Latitude</th><th>Longitude</th><th>Last Updated</th></tr>
+      </thead>
+      <tbody></tbody>
+    </table>
+  </div>
+
+  <!-- Module 3: Tasks -->
+  <div class="section" id="tasks-section">
+    <h2>🚑 Rescue Tasks</h2>
+    <table id="tasksTable">
+      <thead>
+        <tr><th>ID</th><th>Type</th><th>Location</th><th>Team</th><th>Status</th></tr>
+      </thead>
+      <tbody></tbody>
+    </table>
+  </div>
+
+<script>
+const API_BASE = 'http://localhost:5000';
+
+// ----- helpers for rendering -----
+function formatDateString(ds) {
+  try { return new Date(ds).toLocaleString(); } catch (e) { return ds; }
+}
+
+function addAlertRowAtTop(row) {
+  const tbody = document.querySelector('#alertsTable tbody');
+  const tr = document.createElement('tr');
+  tr.innerHTML = `
+    <td>${row.alert_id}</td>
+    <td>${row.disaster_type}</td>
+    <td>${row.location}</td>
+    <td>${row.alert_message}</td>
+    <td>${formatDateString(row.alert_time)}</td>
+  `;
+  // insert at top
+  if (tbody.firstChild) tbody.insertBefore(tr, tbody.firstChild);
+  else tbody.appendChild(tr);
+}
+
+function setAlerts(rows) {
+  const tbody = document.querySelector('#alertsTable tbody');
+  tbody.innerHTML = '';
+  rows.forEach(r => {
+    const tr = document.createElement('tr');
+    tr.innerHTML = `
+      <td>${r.alert_id}</td>
+      <td>${r.disaster_type}</td>
+      <td>${r.location}</td>
+      <td>${r.alert_message}</td>
+      <td>${formatDateString(r.alert_time)}</td>
+    `;
+    tbody.appendChild(tr);
+  });
+}
+
+function setLocations(rows) {
+  const tbody = document.querySelector('#locationsTable tbody');
+  tbody.innerHTML = '';
+  rows.forEach(r => {
+    const tr = document.createElement('tr');
+    tr.innerHTML = `
+      <td>${r.user_id}</td>
+      <td>${r.user_name}</td>
+      <td>${r.latitude}</td>
+      <td>${r.longitude}</td>
+      <td>${formatDateString(r.last_updated)}</td>
+    `;
+    tbody.appendChild(tr);
+  });
+}
+
+function setTasks(rows) {
+  const tbody = document.querySelector('#tasksTable tbody');
+  tbody.innerHTML = '';
+  rows.forEach(r => {
+    const statusClass = r.task_status.toLowerCase().includes('complete') ? 'completed'
+                       : r.task_status.toLowerCase().includes('in-progress') ? 'inprogress'
+                       : 'assigned';
+    const tr = document.createElement('tr');
+    tr.innerHTML = `
+      <td>${r.task_id}</td>
+      <td>${r.disaster_type}</td>
+      <td>${r.location}</td>
+      <td>${r.assigned_team}</td>
+      <td><span class="badge ${statusClass}">${r.task_status}</span></td>
+    `;
+    tbody.appendChild(tr);
+  });
+}
+
+// ----- fetch initial data -----
+async function loadAll() {
+  try {
+    const [alerts, locations, tasks] = await Promise.all([
+      fetch(API_BASE + '/alerts').then(r => r.json()),
+      fetch(API_BASE + '/locations').then(r => r.json()),
+      fetch(API_BASE + '/tasks').then(r => r.json())
+    ]);
+    setAlerts(alerts);
+    setLocations(locations);
+    setTasks(tasks);
+  } catch (err) {
+    console.error(err);
+    alert('Error fetching data. Is backend running at http://localhost:5000 ?');
+  }
+}
+
+// ----- handle Add Alert form (AJAX POST) -----
+document.getElementById('addAlertBtn').addEventListener('click', async () => {
+  const disaster_type = document.getElementById('disasterType').value.trim();
+  const location = document.getElementById('locationInput').value.trim();
+  const alert_message = document.getElementById('messageInput').value.trim();
+
+  if (!disaster_type || !location || !alert_message) {
+    alert('Please fill all fields.');
+    return;
+  }
+
+  const payload = { disaster_type, location, alert_message };
+
+  try {
+    const res = await fetch(API_BASE + '/alerts', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload)
+    });
+
+    if (!res.ok) {
+      const err = await res.json();
+      alert('Error: ' + (err.error || res.statusText));
+      return;
+    }
+
+    const newRow = await res.json();
+    // update UI instantly (insert at top)
+    addAlertRowAtTop(newRow);
+
+    // clear form
+    document.getElementById('locationInput').value = '';
+    document.getElementById('messageInput').value = '';
+  } catch (e) {
+    console.error('Add alert failed', e);
+    alert('Failed to add alert. Check console.');
+  }
+});
+
+// initial load
+loadAll();
+</script>
+</body>
+</html>
